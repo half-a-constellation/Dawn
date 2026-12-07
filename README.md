@@ -125,6 +125,10 @@ There are a few extra options you can configure this way; the menu key, sunrise 
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
+## Declaration of AI use
+
+This project was built with AI assistance. Features were designed, tested and reviewed by me. Future updates will be increasingly hand-written.
+
 ## License
 
 Dawn is licensed under the AGPL-3.0 License - see the COPYRIGHT file for details.
