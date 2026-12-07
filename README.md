@@ -24,10 +24,9 @@ Press **F8** in a world to open the menu.
 - **Water that matches the sky**  
   The sea takes on the colour of the sky at every hour, so the horizon still feels endless instead of the world cutting off.
 - **Keeps the game's look**  
-  Dawn works with the game's own toon shading, so everything looks like On-Together at a different time of day rather than a different game.  
-  Nights are dark but never pitch black, and you choose how bright they stay.
+  Dawn works with the game's own shading, so everything looks similar to the original game with no unrealistic shading or shadows.
 - **Lamps that really light up**  
-  After sunset the street lamps, table and side lamps, tool shop lamps and string lights switch on. They glow, and on the High preset they also light up the ground and everyone around them.  
+  After sunset the street lamps, table and side lamps, tool shop lamps and string lights turn on. They glow and light up the ground and everyone around them.  
   Laptop and tablet screens glow at night and light up the face of whoever is holding them.
 - **Stars, shooting stars and auroras**  
   Does anyone else love looking at the sky at night? I personally do!  
@@ -35,7 +34,7 @@ Press **F8** in a world to open the menu.
 - **Native time sync**  
   Run a day cycle of 24 minutes. Adjust the cycle length depending on your preference  
   Or sync the mod to your actual time so it changes according to your day.
-- **Light on performance**  
+- **Light on performance** (pun intended)   
   Lamps that are far away or off screen are switched off, and you can cap how far away lamps still give light, so you can tune it to your PC.
 - **The character customization screen is always bright**  
   Character customization always renders in daylight so you can still see your outfit properly at midnight.
