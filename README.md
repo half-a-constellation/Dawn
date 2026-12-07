@@ -43,7 +43,7 @@ Press **F8** in a world to open the menu.
 Dawn preserves the game look and has a much more natural feel.
 
 **FPS** (measured as change from vanilla)  
-Tested on an AMD 7800X3D / RTX 4060 / 16GB 5200mhz / Samsung evo 990 evo plus  
+Tested on an AMD 7800X3D / RTX 4060 / 16GB 5200mhz / Samsung 990 evo plus  
 Top left of each screenshot has framerate details from steam's overlay.
 
 - **Nearly 10x smoother at night**  
