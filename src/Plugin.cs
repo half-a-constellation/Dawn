@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 public enum TimeMode { Cycle, RealClock }
 public enum AuroraMode { Sometimes, EveryNight, Off }
 
-[BepInPlugin("awe.dawn", "Dawn", "0.1.0")]
+[BepInPlugin("awe.dawn", "Dawn", "0.1.1")]
 public partial class DawnPlugin : BaseUnityPlugin
 {
     const int WorldScene = 2;

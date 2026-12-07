@@ -80,7 +80,7 @@ public partial class DawnPlugin
     {
         bool toast = Time.unscaledTime < _toastUntil;
         if (!_menuOpen && !toast) return;
-        if (_panel == null) BuildStyles();
+        if (_panel == null || _panel.normal.background == null) BuildStyles();
         _menuScale = Mathf.Max(1f, Screen.height / 1080f);
         GUI.matrix = Matrix4x4.Scale(new Vector3(_menuScale, _menuScale, 1f));
         if (toast) DrawToast();
@@ -372,7 +372,11 @@ public partial class DawnPlugin
     static Texture2D Rounded(int radius, int edge, Color fill, Color line)
     {
         int size = radius * 2 + 2;
-        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.DontUnloadUnusedAsset
+        };
         float center = size / 2f;
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
