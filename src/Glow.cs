@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System.Collections.Generic;
+using UnityEngine;
+
+public partial class DawnPlugin
+{
+    class SwappedSlot
+    {
+        public Renderer Renderer;
+        public int Slot;
+        public Material Original;
+    }
+
+    class GlassBulb
+    {
+        public Material Material;
+        public Color Emissive;
+        public bool Lighthouse;
+    }
+
+    class Halo
+    {
+        public Vector3 Position;
+        public float Size;
+        public bool Cut;
+    }
+
+    static readonly int EmissiveColor = Shader.PropertyToID("_Emissive_Color");
+    static readonly Color LighthouseColor = new Color(1f, 0.82f, 0.3f);
+    const int MaxHalos = 600;
+    const float StringBulbHalo = 0.16f;
+
+    readonly Dictionary<Material, Color> _instancedBulbs = new Dictionary<Material, Color>();
+    readonly Dictionary<Material, Material> _glassClones = new Dictionary<Material, Material>();
+    readonly List<GlassBulb> _glassBulbs = new List<GlassBulb>();
+    readonly List<SwappedSlot> _swappedSlots = new List<SwappedSlot>();
+    readonly List<Halo> _halos = new List<Halo>();
+    GameObject _haloObject;
+    Mesh _haloMesh;
+    Material _haloMaterial;
+    MeshRenderer _haloRenderer;
+    Texture2D _haloTexture;
+    Vector3[] _haloVertices;
+    float _appliedGlow = -1f, _nextHaloUpdate;
+
+    static string BaseName(string name) => name.Replace(" (Instance)", "");
+
+    void AddInstancedBulb(Material material)
+    {
+        if (material == null || _instancedBulbs.ContainsKey(material) || !material.HasProperty(EmissiveColor)) return;
+        _instancedBulbs[material] = material.GetColor(EmissiveColor);
+    }
+
+    bool SwapInGlowMaterials(Renderer renderer, LampModel model)
+    {
+        var materials = renderer.sharedMaterials;
+        bool changed = false;
+        for (int i = 0; i < materials.Length; i++)
+        {
+            var original = materials[i];
+            if (original == null || BaseName(original.name) != model.Glass || !original.HasProperty(EmissiveColor)) continue;
+            if (!_glassClones.TryGetValue(original, out var clone))
+            {
+                clone = new Material(original) { name = "Dawn " + BaseName(original.name) };
+                _glassClones[original] = clone;
+                _glassBulbs.Add(new GlassBulb { Material = clone, Emissive = original.GetColor(EmissiveColor), Lighthouse = model.Kind == LampKind.Lighthouse });
+            }
+            _swappedSlots.Add(new SwappedSlot { Renderer = renderer, Slot = i, Original = original });
+            materials[i] = clone;
+            changed = true;
+        }
+        if (changed) renderer.sharedMaterials = materials;
+        return changed;
+    }
+
+    void TickGlow(float glow)
+    {
+        if (Mathf.Abs(glow - _appliedGlow) <= 0.003f) return;
+        _appliedGlow = glow;
+        float amount = Mathf.Clamp01(glow);
+        foreach (var bulb in _instancedBulbs)
+            if (bulb.Key != null) bulb.Key.SetColor(EmissiveColor, Color.Lerp(bulb.Value, BulbHotColor, amount));
+        foreach (var bulb in _glassBulbs)
+            if (bulb.Material != null) bulb.Material.SetColor(EmissiveColor, Color.Lerp(bulb.Emissive, bulb.Lighthouse ? LighthouseColor : BulbHotColor, amount));
+    }
+
+    void AddHalo(Vector3 position, float size, bool cut = false)
+    {
+        if (_halos.Count < MaxHalos) _halos.Add(new Halo { Position = position, Size = size, Cut = cut });
+    }
+
+    void BuildHalos()
+    {
+        if (_halos.Count == 0 || _particleShader == null) return;
+        _haloVertices = new Vector3[_halos.Count * 4];
+        _haloMesh = NewQuadMesh("Dawn Halos", _haloVertices, WhiteColors(_haloVertices.Length), i => _halos[i].Cut ? 0.505f : 0.005f, 0.49f);
+        _haloTexture = PaintTexture(128, 64, "Dawn Halo", (x, y) =>
+        {
+            float dx = (x % 64 + 0.5f) / 32f - 1f, dy = (y + 0.5f) / 32f - 1f, r2 = dx * dx + dy * dy;
+            float a = Mathf.Clamp01(0.55f * Mathf.Exp(-r2 * 5f) + 0.45f * Mathf.Exp(-r2 * 40f)) * Ramp(1f, 0.8f, Mathf.Sqrt(r2));
+            if (x >= 64) a *= Ramp(0.25f, 0.15f, dy);
+            return new Color(1f, 1f, 1f, a);
+        });
+        _haloMaterial = NewSkyMaterial(_haloTexture, true, 3050);
+        _haloObject = new GameObject("Dawn Halos");
+        _haloRenderer = NewSkyRenderer("Halos", _haloObject.transform, _haloMesh, _haloMaterial);
+    }
+
+    void TeardownGlow()
+    {
+        foreach (var bulb in _instancedBulbs)
+            if (bulb.Key != null) bulb.Key.SetColor(EmissiveColor, bulb.Value);
+        _instancedBulbs.Clear();
+        foreach (var s in _swappedSlots)
+        {
+            if (s.Renderer == null) continue;
+            var materials = s.Renderer.sharedMaterials;
+            if (s.Slot < materials.Length) materials[s.Slot] = s.Original;
+            s.Renderer.sharedMaterials = materials;
+        }
+        _swappedSlots.Clear();
+        foreach (var clone in _glassClones.Values) if (clone != null) Destroy(clone);
+        _glassClones.Clear();
+        _glassBulbs.Clear();
+        _halos.Clear();
+        if (_haloObject != null) Destroy(_haloObject);
+        _haloObject = null;
+        DestroyAll(_haloMesh, _haloMaterial, _haloTexture);
+        _haloMesh = null;
+        _haloMaterial = null;
+        _haloTexture = null;
+        _haloRenderer = null;
+    }
+
+    void TickHalos()
+    {
+        if (_haloRenderer == null) return;
+        float level = Mathf.Clamp01(_appliedGlow);
+        _haloRenderer.enabled = level > 0.01f;
+        if (!_haloRenderer.enabled) return;
+        var color = LampColor;
+        color.a = Mathf.Min(1f, level * 0.8f);
+        _haloMaterial.SetColor(BaseColor, color);
+
+        float now = Time.unscaledTime;
+        if (now < _nextHaloUpdate) return;
+        _nextHaloUpdate = now + 1f / 30f;
+        var camera = MainCamera();
+        if (camera == null) return;
+        var eye = camera.transform.position;
+        var right = camera.transform.right;
+        var up = camera.transform.up;
+        for (int i = 0; i < _halos.Count; i++)
+        {
+            var halo = _halos[i];
+            var toEye = eye - halo.Position;
+            float distance = toEye.magnitude;
+            var center = halo.Position + toEye / Mathf.Max(0.001f, distance) * Mathf.Min(halo.Size * 0.5f, distance * 0.5f);
+            float size = halo.Size * 0.5f;
+            SetQuad(_haloVertices, i, center, right * size, up * size);
+        }
+        _haloMesh.vertices = _haloVertices;
+        _haloMesh.RecalculateBounds();
+    }
+}

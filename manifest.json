@@ -1,0 +1,7 @@
+{
+  "name": "Dawn",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/half-a-constellation/Dawn",
+  "description": "A day and night cycle for On-Together with near-vanilla performance.",
+  "dependencies": ["BepInEx-BepInExPack-5.4.2305"]
+}

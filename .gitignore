@@ -1,0 +1,18 @@
+# Build output
+src/bin/
+src/obj/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Release packaging
+*.zip
+release/
+
+# OS stuff
+.DS_Store
+Thumbs.db
