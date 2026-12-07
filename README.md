@@ -128,6 +128,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 ## Declaration of AI use
 
 This project was built with AI assistance. Features were designed, tested and reviewed by me. Future updates will be increasingly hand-written.
+Dawn was built upon HOTServer's codebase.
 
 ## License
 
