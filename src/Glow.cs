@@ -14,21 +14,20 @@ public partial class DawnPlugin
     class GlassBulb
     {
         public Material Material;
-        public Color Emissive;
-        public bool Lighthouse;
+        public Color Emissive, Hot;
     }
 
     class Halo
     {
         public Vector3 Position;
         public float Size;
-        public bool Cut;
+        public bool Cut, Standing;
     }
 
     static readonly int EmissiveColor = Shader.PropertyToID("_Emissive_Color");
     static readonly Color LighthouseColor = new Color(1f, 0.82f, 0.3f);
     const int MaxHalos = 600;
-    const float StringBulbHalo = 0.16f;
+    const float StringBulbHalo = 0.16f, StandingHaloOffset = 0.9f;
 
     readonly Dictionary<Material, Color> _instancedBulbs = new Dictionary<Material, Color>();
     readonly Dictionary<Material, Material> _glassClones = new Dictionary<Material, Material>();
@@ -63,7 +62,7 @@ public partial class DawnPlugin
             {
                 clone = new Material(original) { name = "Dawn " + BaseName(original.name) };
                 _glassClones[original] = clone;
-                _glassBulbs.Add(new GlassBulb { Material = clone, Emissive = original.GetColor(EmissiveColor), Lighthouse = model.Kind == LampKind.Lighthouse });
+                _glassBulbs.Add(new GlassBulb { Material = clone, Emissive = original.GetColor(EmissiveColor), Hot = HotColor(model.Kind) });
             }
             _swappedSlots.Add(new SwappedSlot { Renderer = renderer, Slot = i, Original = original });
             materials[i] = clone;
@@ -73,6 +72,9 @@ public partial class DawnPlugin
         return changed;
     }
 
+    static Color HotColor(LampKind kind) =>
+        kind == LampKind.Lighthouse ? LighthouseColor : kind == LampKind.Mushroom ? MushroomGlowColor : kind == LampKind.Crystal ? CrystalGlowColor : BulbHotColor;
+
     void TickGlow(float glow)
     {
         if (Mathf.Abs(glow - _appliedGlow) <= 0.003f) return;
@@ -81,12 +83,12 @@ public partial class DawnPlugin
         foreach (var bulb in _instancedBulbs)
             if (bulb.Key != null) bulb.Key.SetColor(EmissiveColor, Color.Lerp(bulb.Value, BulbHotColor, amount));
         foreach (var bulb in _glassBulbs)
-            if (bulb.Material != null) bulb.Material.SetColor(EmissiveColor, Color.Lerp(bulb.Emissive, bulb.Lighthouse ? LighthouseColor : BulbHotColor, amount));
+            if (bulb.Material != null) bulb.Material.SetColor(EmissiveColor, Color.Lerp(bulb.Emissive, bulb.Hot, amount));
     }
 
-    void AddHalo(Vector3 position, float size, bool cut = false)
+    void AddHalo(Vector3 position, float size, bool cut = false, bool standing = false)
     {
-        if (_halos.Count < MaxHalos) _halos.Add(new Halo { Position = position, Size = size, Cut = cut });
+        if (_halos.Count < MaxHalos) _halos.Add(new Halo { Position = position, Size = size, Cut = cut, Standing = standing });
     }
 
     void BuildHalos()
@@ -153,6 +155,15 @@ public partial class DawnPlugin
         for (int i = 0; i < _halos.Count; i++)
         {
             var halo = _halos[i];
+            if (halo.Standing)
+            {
+                var flat = new Vector3(eye.x - halo.Position.x, 0f, eye.z - halo.Position.z);
+                float reach = flat.magnitude;
+                var facing = reach > 0.001f ? flat / reach : Vector3.forward;
+                var side = new Vector3(-facing.z, 0f, facing.x) * (halo.Size * 0.5f);
+                SetQuad(_haloVertices, i, halo.Position + facing * Mathf.Min(StandingHaloOffset, reach * 0.5f), side, Vector3.up * (halo.Size * 0.5f));
+                continue;
+            }
             var toEye = eye - halo.Position;
             float distance = toEye.magnitude;
             var center = halo.Position + toEye / Mathf.Max(0.001f, distance) * Mathf.Min(halo.Size * 0.5f, distance * 0.5f);

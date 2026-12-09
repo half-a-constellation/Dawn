@@ -1,3 +1,14 @@
+0.1.2
+New features:
+Mushrooms and crystals in the mushroom caves now glow and emit a pink light
+Added a light in the cafeteria
+
+Fixes:
+Fixed the glow of the bulb in the lighthouse being visible from above
+Fixed the glow of the ligthouse to properly match the window size and not light up the roof
+Campfires now glow
+Instead of batching nearby string lights in groups based on distance, now every 5th light actually lights up the ground (Fix of an issue where certain bulbs are not accurately lighting where they are). this should not introduce much of an overhead but im not actually on my test system rn so idk 
+
 0.1.1
 
 Unity seemed to be deloading the menu background texture after a while, leaving in just floating text over a transparent background
