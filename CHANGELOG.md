@@ -8,6 +8,8 @@ Fixed the glow of the bulb in the lighthouse being visible from above
 Fixed the glow of the ligthouse to properly match the window size and not light up the roof
 Campfires now glow
 Instead of batching nearby string lights in groups based on distance, now every 5th light actually lights up the ground (Fix of an issue where certain bulbs are not accurately lighting where they are). this should not introduce much of an overhead but im not actually on my test system rn so idk 
+Change the time at sunset when the lights turn on
+mushroom and crystals always glow but light up only at night
 
 0.1.1
 
