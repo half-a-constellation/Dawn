@@ -1,9 +1,9 @@
 0.1.2
-New features:
+New features:  
 Mushrooms and crystals in the mushroom caves now glow and emit a pink light
 Added a light in the cafeteria
 
-Fixes:
+Fixes:  
 Fixed the glow of the bulb in the lighthouse being visible from above  
 Fixed the glow of the ligthouse to properly match the window size and not light up the roof  
 Campfires now glow  
