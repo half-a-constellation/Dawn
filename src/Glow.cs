@@ -15,6 +15,7 @@ public partial class DawnPlugin
     {
         public Material Material;
         public Color Emissive, Hot;
+        public bool AlwaysGlow;
     }
 
     class Halo
@@ -62,7 +63,7 @@ public partial class DawnPlugin
             {
                 clone = new Material(original) { name = "Dawn " + BaseName(original.name) };
                 _glassClones[original] = clone;
-                _glassBulbs.Add(new GlassBulb { Material = clone, Emissive = original.GetColor(EmissiveColor), Hot = HotColor(model.Kind) });
+                _glassBulbs.Add(new GlassBulb { Material = clone, Emissive = original.GetColor(EmissiveColor), Hot = HotColor(model.Kind), AlwaysGlow = model.Kind == LampKind.Mushroom || model.Kind == LampKind.Crystal });
             }
             _swappedSlots.Add(new SwappedSlot { Renderer = renderer, Slot = i, Original = original });
             materials[i] = clone;
@@ -83,7 +84,7 @@ public partial class DawnPlugin
         foreach (var bulb in _instancedBulbs)
             if (bulb.Key != null) bulb.Key.SetColor(EmissiveColor, Color.Lerp(bulb.Value, BulbHotColor, amount));
         foreach (var bulb in _glassBulbs)
-            if (bulb.Material != null) bulb.Material.SetColor(EmissiveColor, Color.Lerp(bulb.Emissive, bulb.Hot, amount));
+            if (bulb.Material != null) bulb.Material.SetColor(EmissiveColor, Color.Lerp(bulb.Emissive, bulb.Hot, bulb.AlwaysGlow ? 1f : amount));
     }
 
     void AddHalo(Vector3 position, float size, bool cut = false, bool standing = false)

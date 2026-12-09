@@ -41,7 +41,7 @@ public partial class DawnPlugin
     static readonly Color MushroomGlowColor = new Color(1f, 0.25f, 0.7f), MushroomLightColor = new Color(1f, 0.4f, 0.8f);
     static readonly Color CrystalGlowColor = new Color(0.45f, 0.2f, 0.42f), CrystalLightColor = new Color(0.95f, 0.55f, 1f);
     static readonly Vector3 StringBulbOffset = new Vector3(0f, -0.065f, 0f);
-    const float LampsOnHour = 19f + 10f / 60f;
+    const float LampsOnHour = 18.5f;
     const float StreetLampStrength = 8f, StreetLampRange = 12f, StreetLampHeight = 2.6f, StreetLampSpotAngle = 179f;
     const float SmallLampStrength = 0.3f;
     const float LighthouseStrength = 25f, LighthouseMaxLightHeight = 1.8f;
