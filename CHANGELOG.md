@@ -1,3 +1,9 @@
+0.1.4  
+New features:  
+The snow setting in the config has now been split to three options; snowfall, snow covered plants and snow covered ground (**community request**)
+
+---
+
 0.1.3  
 New features:  
 Snowfall across the entire map instead of one tiny hill  
