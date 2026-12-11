@@ -1,3 +1,14 @@
+0.1.3
+New features:
+Snowfall across the entire map instead of one tiny hill
+Added beams of lights to the lightouse at night (apparently theres actually 2 irl)
+
+Fixes:
+Lowered device light angle and moved to a hook based system
+Removed library table lamps halo
+Fixed users running the game with HOTCtl would not see dawn work whatsoever
+
+
 0.1.2
 New features:  
 Mushrooms and crystals in the mushroom caves now glow and emit a pink light

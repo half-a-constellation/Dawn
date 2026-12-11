@@ -66,7 +66,6 @@ public partial class DawnPlugin
             w.Material.SetColor(BaseColor, WaterColor(w.Base, change, horizon, skyMatch));
             w.Material.SetColor(WaterShallow, WaterColor(w.Shallow, change, horizon, skyMatch));
 
-            // Foam only affects the squiggly lines
             w.Material.SetColor(WaterFoam, FoamColor(w.Foam, foamLevel, grey));
             w.Material.SetColor(WaterIntersection, FoamColor(w.Intersection, foamLevel, grey));
         }

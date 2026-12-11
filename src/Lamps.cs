@@ -19,7 +19,7 @@ public partial class DawnPlugin
 
     static readonly LampModel[] LampModels =
     {
-        new LampModel { Name = "Table Lamp", Object = "MD_TableLight", Glass = "White 5", Kind = LampKind.Lamp, LightRange = 0.9f, HaloSize = 0.3f },
+        new LampModel { Name = "Table Lamp", Object = "MD_TableLight", Glass = "White 5", Kind = LampKind.Lamp, LightRange = 0.8f },
         new LampModel { Name = "Side Lamp", Object = "MD_Side_Lamp", Glass = "M_Glass Opaque Halloween Y", Kind = LampKind.Lamp, LightRange = 4f, HaloSize = 0.45f },
         new LampModel { Name = "Tool Shop Lamp", Object = "MD_ToolShop_Building_Lamp", Glass = "M_Glass Opaque Small", Kind = LampKind.Lamp, LightRange = 4f, HaloSize = 0.4f },
         new LampModel { Name = "Tool Shop Bulb", Object = "MD_ToolShop_Building_Deck Light", Glass = "White Light 5", Kind = LampKind.StringBulb, HaloSize = StringBulbHalo },
@@ -42,6 +42,7 @@ public partial class DawnPlugin
     static readonly Color CrystalGlowColor = new Color(0.45f, 0.2f, 0.42f), CrystalLightColor = new Color(0.95f, 0.55f, 1f);
     static readonly Vector3 StringBulbOffset = new Vector3(0f, -0.065f, 0f);
     const float LampsOnHour = 18.5f;
+    const string PlanetObject = "MD_PlayTower_Planet";
     const float StreetLampStrength = 8f, StreetLampRange = 12f, StreetLampHeight = 2.6f, StreetLampSpotAngle = 179f;
     const float SmallLampStrength = 0.3f;
     const float LighthouseStrength = 25f, LighthouseMaxLightHeight = 1.8f;
@@ -106,6 +107,7 @@ public partial class DawnPlugin
             for (int i = 0; i < strings.DeckLightBatches.Count; i++)
                 AddHalo(strings.DeckLightBatches.Matrices[i].MultiplyPoint3x4(StringBulbOffset), StringBulbHalo, true);
         BuildHalos();
+        if (_lighthouse != null) BuildLighthouseBeam(_lighthouse.transform.position);
         BuildStringLights();
 
         _appliedGlow = _appliedLampStrength = -1f;
@@ -119,6 +121,7 @@ public partial class DawnPlugin
         {
             if (!renderer.enabled) continue;
             string name = renderer.gameObject.name;
+            if (name.StartsWith(PlanetObject)) { SwapInPlanetGlow(renderer); continue; }
             foreach (var model in LampModels)
             {
                 if (!name.StartsWith(model.Object)) continue;

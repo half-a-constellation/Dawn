@@ -3,16 +3,19 @@ using System;
 using System.Linq;
 using BepInEx;
 using BepInEx.Configuration;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public enum TimeMode { Cycle, RealClock }
 public enum AuroraMode { Sometimes, EveryNight, Off }
 
-[BepInPlugin("awe.dawn", "Dawn", "0.1.2")]
+[BepInPlugin("awe.dawn", "Dawn", "0.1.3")]
 public partial class DawnPlugin : BaseUnityPlugin
 {
     const int WorldScene = 2;
+
+    static DawnPlugin _instance;
 
     ConfigEntry<bool> _enabled;
     ConfigEntry<KeyCode> _menuKey;
@@ -21,8 +24,7 @@ public partial class DawnPlugin : BaseUnityPlugin
     Camera _camera;
     float _nextCameraLookup;
 
-    static bool ServerLaunch => Application.isBatchMode ||
-        Environment.GetCommandLineArgs().Any(a => a.Equals("-hotserver", StringComparison.OrdinalIgnoreCase));
+    static bool HeadlessLaunch => Application.isBatchMode;
 
     void Awake()
     {
@@ -32,16 +34,18 @@ public partial class DawnPlugin : BaseUnityPlugin
         BindLights();
         NormalizeConfig();
 
-        if (ServerLaunch) { Logger.LogInfo("Dawn idle (server launch)."); return; }
+        if (HeadlessLaunch) { Logger.LogInfo("Dawn idle (game launched in headless mode)."); return; }
+        _instance = this;
+        Safe(() => new Harmony("awe.dawn").Patch(AccessTools.Method(typeof(PlayerFocusController), "OnSpawned"), postfix: new HarmonyMethod(typeof(DawnPlugin), nameof(HandlePlayerSpawn))));
         _enabled.SettingChanged += (_, __) => ApplyEnabled();
         SceneManager.sceneLoaded += OnSceneLoaded;
-        Logger.LogInfo($"Dawn loaded. menu={_menuKey.Value}");
+        Logger.LogInfo($"Dawn loaded. Open the menu with={_menuKey.Value}");
     }
 
     void BindGeneral()
     {
         _enabled = Config.Bind("General", "Enabled", true, "Turn the day/night cycle on or off.");
-        _menuKey = Config.Bind("General", "MenuKey", KeyCode.F8, "Key that opens the Dawn menu.");
+        _menuKey = Config.Bind("General", "MenuKey", KeyCode.F8, "Key that opens the menu.");
     }
 
     void NormalizeConfig()
@@ -86,6 +90,7 @@ public partial class DawnPlugin : BaseUnityPlugin
             SetupGrade();
             SetupLamps();
             SetupScreens();
+            SetupSnow();
             _active = true;
             Logger.LogInfo($"Dawn ready. time={Hhmm(_hour)} mode={_mode.Value}");
         }
@@ -95,6 +100,7 @@ public partial class DawnPlugin : BaseUnityPlugin
     void Teardown()
     {
         _active = false;
+        Safe(TeardownSnow);
         Safe(TeardownScreens);
         Safe(TeardownLamps);
         Safe(TeardownGrade);
@@ -145,6 +151,8 @@ public partial class DawnPlugin : BaseUnityPlugin
             TickAurora();
             TickWater();
             TickHalos();
+            TickLighthouseBeam();
+            TickSnow();
         }
         catch (Exception e) { Fail("LateUpdate", e); }
     }

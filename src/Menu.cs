@@ -200,12 +200,13 @@ public partial class DawnPlugin
     {
         Section("Sky");
         SwitchRow("Stars", _stars);
-        SwitchRow("Twinkle", _twinkle);
+        SwitchRow("Stars Twinkle", _twinkle);
         SwitchRow("Shooting stars", _shootingStars);
         BeginRow("Aurora");
         int aurora = Segmented("aurora", (int)_aurora.Value, AuroraModes);
         if (aurora != (int)_aurora.Value) _aurora.Value = (AuroraMode)aurora;
         EndRow();
+        SwitchRow("Snow", _snow);
     }
 
     void DrawLights()
@@ -216,7 +217,7 @@ public partial class DawnPlugin
         SwitchRow("String lights give light", _stringLightsEnabled);
         GUILayout.BeginVertical(_row);
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Light distance", _label);
+        GUILayout.Label("Light render distance", _label);
         GUILayout.FlexibleSpace();
         float distance = _lightDistance.Value;
         GUILayout.Label(distance > 0f ? $"{distance:0} m" : "Unlimited", _value);

@@ -22,13 +22,16 @@ public partial class DawnPlugin
     {
         public Vector3 Position;
         public float Size;
+        public Color Color;
         public bool Cut, Standing;
     }
 
     static readonly int EmissiveColor = Shader.PropertyToID("_Emissive_Color");
     static readonly Color LighthouseColor = new Color(1f, 0.82f, 0.3f);
     const int MaxHalos = 600;
-    const float StringBulbHalo = 0.16f, StandingHaloOffset = 0.9f;
+    // String bulb is the .. well, string bulb. Lighthouse is the lighthouse lighting and Planet refers to the planets hanging in the stargazing kind of building in the hill
+    const float StringBulbHalo = 0.16f, StandingHaloOffset = 0.9f, PlanetHaloScale = 2f, PlanetHaloAlpha = 0.35f;
+    const float LighthouseBeamLength = 60f, LighthouseBeamWidth = 3.5f, LighthouseBeamSpeed = 36f;
 
     readonly Dictionary<Material, Color> _instancedBulbs = new Dictionary<Material, Color>();
     readonly Dictionary<Material, Material> _glassClones = new Dictionary<Material, Material>();
@@ -42,6 +45,11 @@ public partial class DawnPlugin
     Texture2D _haloTexture;
     Vector3[] _haloVertices;
     float _appliedGlow = -1f, _nextHaloUpdate;
+    readonly Vector3[] _beamVertices = new Vector3[8];
+    Transform _lighthouseBeam;
+    Mesh _beamMesh;
+    Material _beamMaterial;
+    Texture2D _beamTexture;
 
     static string BaseName(string name) => name.Replace(" (Instance)", "");
 
@@ -59,18 +67,39 @@ public partial class DawnPlugin
         {
             var original = materials[i];
             if (original == null || BaseName(original.name) != model.Glass || !original.HasProperty(EmissiveColor)) continue;
-            if (!_glassClones.TryGetValue(original, out var clone))
-            {
-                clone = new Material(original) { name = "Dawn " + BaseName(original.name) };
-                _glassClones[original] = clone;
-                _glassBulbs.Add(new GlassBulb { Material = clone, Emissive = original.GetColor(EmissiveColor), Hot = HotColor(model.Kind), AlwaysGlow = model.Kind == LampKind.Mushroom || model.Kind == LampKind.Crystal });
-            }
             _swappedSlots.Add(new SwappedSlot { Renderer = renderer, Slot = i, Original = original });
-            materials[i] = clone;
+            materials[i] = GlassClone(original, HotColor(model.Kind), model.Kind == LampKind.Mushroom || model.Kind == LampKind.Crystal);
             changed = true;
         }
         if (changed) renderer.sharedMaterials = materials;
         return changed;
+    }
+
+    void SwapInPlanetGlow(Renderer renderer)
+    {
+        var materials = renderer.sharedMaterials;
+        for (int i = 0; i < materials.Length; i++)
+        {
+            var original = materials[i];
+            if (original == null || !original.HasProperty(EmissiveColor) || !original.HasProperty(BaseColor)) continue;
+            _swappedSlots.Add(new SwappedSlot { Renderer = renderer, Slot = i, Original = original });
+            materials[i] = GlassClone(original, original.GetColor(BaseColor), false);
+        }
+        renderer.sharedMaterials = materials;
+        if (materials.Length == 0 || materials[0] == null || !materials[0].HasProperty(BaseColor)) return;
+        var tint = materials[0].GetColor(BaseColor);
+        tint.a = PlanetHaloAlpha;
+        var bounds = renderer.bounds;
+        AddHalo(bounds.center, Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z) * PlanetHaloScale, tint: tint);
+    }
+
+    Material GlassClone(Material original, Color hot, bool AlwaysGlow)
+    {
+        if (_glassClones.TryGetValue(original, out var clone)) return clone;
+        clone = new Material(original) { name = "Dawn " + BaseName(original.name) };
+        _glassClones[original] = clone;
+        _glassBulbs.Add(new GlassBulb { Material = clone, Emissive = original.GetColor(EmissiveColor), Hot = hot, AlwaysGlow = AlwaysGlow });
+        return clone;
     }
 
     static Color HotColor(LampKind kind) =>
@@ -87,16 +116,23 @@ public partial class DawnPlugin
             if (bulb.Material != null) bulb.Material.SetColor(EmissiveColor, Color.Lerp(bulb.Emissive, bulb.Hot, bulb.AlwaysGlow ? 1f : amount));
     }
 
-    void AddHalo(Vector3 position, float size, bool cut = false, bool standing = false)
+    void AddHalo(Vector3 position, float size, bool cut = false, bool standing = false, Color? tint = null)
     {
-        if (_halos.Count < MaxHalos) _halos.Add(new Halo { Position = position, Size = size, Cut = cut, Standing = standing });
+        if (_halos.Count < MaxHalos) _halos.Add(new Halo { Position = position, Size = size, Color = tint ?? LampColor, Cut = cut, Standing = standing });
+    }
+
+    Color32[] HaloColors()
+    {
+        var colors = new Color32[_halos.Count * 4];
+        for (int i = 0; i < colors.Length; i++) colors[i] = _halos[i / 4].Color;
+        return colors;
     }
 
     void BuildHalos()
     {
         if (_halos.Count == 0 || _particleShader == null) return;
         _haloVertices = new Vector3[_halos.Count * 4];
-        _haloMesh = NewQuadMesh("Dawn Halos", _haloVertices, WhiteColors(_haloVertices.Length), i => _halos[i].Cut ? 0.505f : 0.005f, 0.49f);
+        _haloMesh = NewQuadMesh("Dawn Halos", _haloVertices, HaloColors(), i => _halos[i].Cut ? 0.505f : 0.005f, 0.49f);
         _haloTexture = PaintTexture(128, 64, "Dawn Halo", (x, y) =>
         {
             float dx = (x % 64 + 0.5f) / 32f - 1f, dy = (y + 0.5f) / 32f - 1f, r2 = dx * dx + dy * dy;
@@ -107,6 +143,26 @@ public partial class DawnPlugin
         _haloMaterial = NewSkyMaterial(_haloTexture, true, 3050);
         _haloObject = new GameObject("Dawn Halos");
         _haloRenderer = NewSkyRenderer("Halos", _haloObject.transform, _haloMesh, _haloMaterial);
+    }
+
+    void BuildLighthouseBeam(Vector3 position)
+    {
+        if (_particleShader == null) return;
+        var colors = new Color32[_beamVertices.Length];
+        for (int i = 0; i < colors.Length; i++) colors[i] = LighthouseColor;
+        _beamMesh = NewQuadMesh("Dawn Lighthouse Beam", _beamVertices, colors, _ => 0f, 1f);
+        _beamTexture = PaintTexture(32, 128, "Dawn Lighthouse Beam", (x, y) =>
+        {
+            float across = (x + 0.5f) / 16f - 1f, along = (y + 0.5f) / 128f, spread = Mathf.Lerp(0.15f, 1f, along);
+            float a = 0.6f * Mathf.Exp(-across * across / (spread * spread) * 4f) * Mathf.Pow(1f - along, 1.5f);
+            return new Color(1f, 1f, 1f, a);
+        });
+        _beamMaterial = NewSkyMaterial(_beamTexture, true, 3040);
+        var renderer = NewSkyRenderer("Lighthouse Beam", _lampRoot.transform, _beamMesh, _beamMaterial);
+        renderer.enabled = true;
+        _lighthouseBeam = renderer.transform;
+        _lighthouseBeam.position = position;
+        _lighthouseBeam.gameObject.SetActive(false);
     }
 
     void TeardownGlow()
@@ -133,6 +189,11 @@ public partial class DawnPlugin
         _haloMaterial = null;
         _haloTexture = null;
         _haloRenderer = null;
+        DestroyAll(_beamMesh, _beamMaterial, _beamTexture);
+        _beamMesh = null;
+        _beamMaterial = null;
+        _beamTexture = null;
+        _lighthouseBeam = null;
     }
 
     void TickHalos()
@@ -141,7 +202,7 @@ public partial class DawnPlugin
         float level = Mathf.Clamp01(_appliedGlow);
         _haloRenderer.enabled = level > 0.01f;
         if (!_haloRenderer.enabled) return;
-        var color = LampColor;
+        var color = Color.white;
         color.a = Mathf.Min(1f, level * 0.8f);
         _haloMaterial.SetColor(BaseColor, color);
 
@@ -173,5 +234,28 @@ public partial class DawnPlugin
         }
         _haloMesh.vertices = _haloVertices;
         _haloMesh.RecalculateBounds();
+    }
+
+    void TickLighthouseBeam()
+    {
+        if (_lighthouseBeam == null) return;
+        float level = Mathf.Clamp01(_appliedGlow);
+        _lighthouseBeam.gameObject.SetActive(level > 0.01f);
+        if (level <= 0.01f) return;
+        var color = Color.white;
+        color.a = level;
+        _beamMaterial.SetColor(BaseColor, color);
+        _lighthouseBeam.localRotation = Quaternion.Euler(0f, Time.unscaledTime * LighthouseBeamSpeed, 0f);
+        var camera = MainCamera();
+        if (camera == null) return;
+        var eye = _lighthouseBeam.InverseTransformPoint(camera.transform.position);
+        for (int i = 0; i < 2; i++)
+        {
+            var along = (i == 0 ? Vector3.forward : Vector3.back) * (LighthouseBeamLength * 0.5f);
+            var side = Vector3.Cross(along, eye - along).normalized * (LighthouseBeamWidth * 0.5f);
+            SetQuad(_beamVertices, i, along, side, along);
+        }
+        _beamMesh.vertices = _beamVertices;
+        _beamMesh.RecalculateBounds();
     }
 }
