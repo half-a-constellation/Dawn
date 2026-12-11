@@ -14,7 +14,8 @@ public partial class DawnPlugin
 
     static readonly int FirstShade = Shader.PropertyToID("_1st_ShadeColor");
     static readonly int[] WaveBands = Array.ConvertAll(new[] { "_Color_1", "_Color_2", "_Color_3", "_Color_4" }, Shader.PropertyToID);
-    static readonly string[] ColorWhiteObjects = { "M_GroundGrass 30", "M_GroundGrass 10", "M_Grass_01", "M_Tree_02", "Green 10", "WaveTree", "WavePalm" };
+    static readonly string[] ColorWhiteGround = { "M_GroundGrass 30", "M_GroundGrass 10", "M_Grass_01" };
+    static readonly string[] ColorWhitePlants = { "M_Tree_02", "Green 10", "WaveTree", "WavePalm" };
     static readonly string[] ColorGrayObjects = { "M_PathNature 1", "M_PathNature Long", "M_PathNature Mid", "M_PathNature Short", "M_GroundStone" };
     static readonly Color SlushColor = new Color(0.64f, 0.65f, 0.68f);
     static readonly Color SlushShade = new Color(0.56f, 0.57f, 0.61f);
@@ -23,11 +24,12 @@ public partial class DawnPlugin
     const float SnowfallRadius = 25f, SnowfallDepth = 24f, SnowfallSourceDepth = 6f, SnowfallFadeIn = 0.15f;
     const float SnowCheckSeconds = 0.5f, SnowRayLength = 60f;
 
-    readonly List<SnowedColor> _snowedColors = new List<SnowedColor>();
+    readonly List<SnowedColor> _snowedGround = new List<SnowedColor>();
+    readonly List<SnowedColor> _snowedPlants = new List<SnowedColor>();
     readonly List<BushInstancing> _snowedBushes = new List<BushInstancing>();
     Vector4[] _bushWhite;
     ParticleSystem _snowfall, _snowfallSource;
-    bool _snowOn, _snowRoofed, _bushesPending;
+    bool _snowfallOn, _groundSnowOn, _plantSnowOn, _snowRoofed, _bushesPending;
     float _snowGround, _nextSnowCheck;
 
     static bool StartsWithAny(string name, string[] prefixes)
@@ -45,8 +47,9 @@ public partial class DawnPlugin
             Color white = snow.GetColor(BaseColor), whiteShade = snow.GetColor(FirstShade);
             foreach (var material in materials)
             {
-                if (StartsWithAny(material.name, ColorWhiteObjects)) SnowOver(material, white, whiteShade);
-                else if (StartsWithAny(material.name, ColorGrayObjects)) SnowOver(material, SlushColor, SlushShade);
+                if (StartsWithAny(material.name, ColorWhiteGround)) SnowOver(_snowedGround, material, white, whiteShade);
+                else if (StartsWithAny(material.name, ColorWhitePlants)) SnowOver(_snowedPlants, material, white, whiteShade);
+                else if (StartsWithAny(material.name, ColorGrayObjects)) SnowOver(_snowedGround, material, SlushColor, SlushShade);
             }
             SnowOverInstanced(white, whiteShade);
         }
@@ -54,41 +57,42 @@ public partial class DawnPlugin
         _snowfallSource = Array.Find(FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None), particles => particles.name == SnowfallSource);
         if (_snowfallSource != null) BuildSnowfall();
 
-        _snowOn = false;
-        ApplySnow(_snow.Value);
-        Logger.LogInfo($"Snow: colors={_snowedColors.Count} bushes={_snowedBushes.Count} snowfall={_snowfall != null}");
+        ApplySnowfall(_snowfallEnabled.Value);
+        ApplyGroundSnow(_groundSnowEnabled.Value);
+        ApplyPlantSnow(_plantSnowEnabled.Value);
+        Logger.LogInfo($"Snow: ground={_snowedGround.Count} plants={_snowedPlants.Count} bushes={_snowedBushes.Count} snowfall={_snowfall != null}");
     }
 
     void SnowOverInstanced(Color white, Color whiteShade)
     {
-        foreach (var trees in FindObjectsByType<TreeBasesInstancing>(FindObjectsSortMode.None)) SnowOver(trees.ToonInstanceMat, white, whiteShade);
-        foreach (var palms in FindObjectsByType<PalmCrownInstancing>(FindObjectsSortMode.None)) SnowOver(palms.ToonInstanceMat, white, whiteShade);
-        foreach (var grass in FindObjectsByType<GrassbaseInstancing>(FindObjectsSortMode.None)) SnowOver(grass.ToonInstanceMat, white, whiteShade);
-        foreach (var pots in FindObjectsByType<CircleBushPotInstancing>(FindObjectsSortMode.None)) SnowOver(pots.BushMat, white, whiteShade);
+        foreach (var trees in FindObjectsByType<TreeBasesInstancing>(FindObjectsSortMode.None)) SnowOver(_snowedPlants, trees.ToonInstanceMat, white, whiteShade);
+        foreach (var palms in FindObjectsByType<PalmCrownInstancing>(FindObjectsSortMode.None)) SnowOver(_snowedPlants, palms.ToonInstanceMat, white, whiteShade);
+        foreach (var grass in FindObjectsByType<GrassbaseInstancing>(FindObjectsSortMode.None)) SnowOver(_snowedGround, grass.ToonInstanceMat, white, whiteShade);
+        foreach (var pots in FindObjectsByType<CircleBushPotInstancing>(FindObjectsSortMode.None)) SnowOver(_snowedPlants, pots.BushMat, white, whiteShade);
         _bushWhite = new Vector4[ConstData.BatchLimit];
         Array.Fill(_bushWhite, white);
         foreach (var bush in FindObjectsByType<BushInstancing>(FindObjectsSortMode.None))
         {
-            SnowOver(bush.ToonInstanceMat, white, whiteShade);
+            SnowOver(_snowedPlants, bush.ToonInstanceMat, white, whiteShade);
             if (bush.BushBatches != null) _snowedBushes.Add(bush);
         }
     }
 
-    void SnowOver(Material material, Color color, Color shade)
+    static void SnowOver(List<SnowedColor> colors, Material material, Color color, Color shade)
     {
         if (material == null) return;
-        AddSnowed(material, BaseColor, color);
-        AddSnowed(material, ColorProperty, color);
-        AddSnowed(material, FirstShade, shade);
-        foreach (int band in WaveBands) AddSnowed(material, band, color);
+        AddSnowed(colors, material, BaseColor, color);
+        AddSnowed(colors, material, ColorProperty, color);
+        AddSnowed(colors, material, FirstShade, shade);
+        foreach (int band in WaveBands) AddSnowed(colors, material, band, color);
     }
 
-    void AddSnowed(Material material, int property, Color snowed)
+    static void AddSnowed(List<SnowedColor> colors, Material material, int property, Color snowed)
     {
         if (!material.HasProperty(property)) return;
         var original = material.GetColor(property);
         snowed.a = original.a;
-        _snowedColors.Add(new SnowedColor { Material = material, Property = property, Original = original, Snowed = snowed });
+        colors.Add(new SnowedColor { Material = material, Property = property, Original = original, Snowed = snowed });
     }
 
     void BuildSnowfall()
@@ -123,19 +127,38 @@ public partial class DawnPlugin
 
     void TeardownSnow()
     {
-        ApplySnow(false);
+        ApplySnowfall(false);
+        ApplyGroundSnow(false);
+        ApplyPlantSnow(false);
         if (_snowfall != null) Destroy(_snowfall.gameObject);
         _snowfall = _snowfallSource = null;
-        _snowedColors.Clear();
+        _snowedGround.Clear();
+        _snowedPlants.Clear();
         _snowedBushes.Clear();
     }
 
-    void ApplySnow(bool on)
+    static void Recolor(List<SnowedColor> colors, bool on)
     {
-        _snowOn = on;
-        foreach (var snowed in _snowedColors)
+        foreach (var snowed in colors)
             if (snowed.Material != null) snowed.Material.SetColor(snowed.Property, on ? snowed.Snowed : snowed.Original);
+    }
+
+    void ApplyGroundSnow(bool on)
+    {
+        _groundSnowOn = on;
+        Recolor(_snowedGround, on);
+    }
+
+    void ApplyPlantSnow(bool on)
+    {
+        _plantSnowOn = on;
+        Recolor(_snowedPlants, on);
         WriteBushes(on);
+    }
+
+    void ApplySnowfall(bool on)
+    {
+        _snowfallOn = on;
         if (_snowfallSource != null) _snowfallSource.gameObject.SetActive(!on || _snowfall == null);
         if (_snowfall == null) return;
         _nextSnowCheck = 0f;
@@ -158,9 +181,11 @@ public partial class DawnPlugin
 
     void TickSnow()
     {
-        if (_snow.Value != _snowOn) ApplySnow(_snow.Value);
+        if (_snowfallEnabled.Value != _snowfallOn) ApplySnowfall(_snowfallEnabled.Value);
+        if (_groundSnowEnabled.Value != _groundSnowOn) ApplyGroundSnow(_groundSnowEnabled.Value);
+        if (_plantSnowEnabled.Value != _plantSnowOn) ApplyPlantSnow(_plantSnowEnabled.Value);
         if (_bushesPending) WriteBushes(true);
-        if (_snowOn) PlaceSnowfall();
+        if (_snowfallOn) PlaceSnowfall();
     }
 
     void PlaceSnowfall()

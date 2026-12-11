@@ -21,7 +21,7 @@ public partial class DawnPlugin
     Texture2D _menuIcon;
     GUIStyle _panel, _shadow, _title, _chip, _section, _label, _value, _body, _row, _button, _buttonShadow,
         _switchOff, _switchOn, _knob, _segmentTrack, _segmentThumb, _segmentText, _segmentTextOn,
-        _sliderTrack, _sliderFill, _sliderThumb;
+        _sliderTrack, _sliderFill, _sliderThumb, _scrollbar;
 
     void ToggleMenu()
     {
@@ -104,13 +104,14 @@ public partial class DawnPlugin
     {
         DrawHeader();
         float available = Screen.height / _menuScale - 140f;
-        _menuScroll = GUILayout.BeginScrollView(_menuScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none,
+        _menuScroll = GUILayout.BeginScrollView(_menuScroll, false, false, GUIStyle.none, _scrollbar, GUIStyle.none,
             GUILayout.Height(Mathf.Min(_menuContentHeight, available)));
         GUILayout.BeginVertical();
         if (_failed) GUILayout.Label("Dawn hit an error and turned itself off. See BepInEx/LogOutput.log.", _body);
         SwitchRow("Enabled", _enabled);
         DrawTime();
         DrawSky();
+        DrawSeasons();
         DrawLights();
         GUILayout.EndVertical();
         if (Event.current.type == EventType.Repaint) _menuContentHeight = GUILayoutUtility.GetLastRect().height;
@@ -206,7 +207,14 @@ public partial class DawnPlugin
         int aurora = Segmented("aurora", (int)_aurora.Value, AuroraModes);
         if (aurora != (int)_aurora.Value) _aurora.Value = (AuroraMode)aurora;
         EndRow();
-        SwitchRow("Snow", _snow);
+    }
+
+    void DrawSeasons()
+    {
+        Section("Seasons");
+        SwitchRow("Snowfall", _snowfallEnabled);
+        SwitchRow("Snow covered ground", _groundSnowEnabled);
+        SwitchRow("Snow covered plants", _plantSnowEnabled);
     }
 
     void DrawLights()
@@ -362,6 +370,20 @@ public partial class DawnPlugin
         _sliderThumb = Surface(Rounded(11, 3, paper, plum), 11);
         _sliderThumb.fixedWidth = 22f;
         _sliderThumb.fixedHeight = 22f;
+        _scrollbar = Surface(Rounded(6, 2, Hex("#e9dfd1"), plum), 6);
+        _scrollbar.name = "DawnScrollbar";
+        _scrollbar.fixedWidth = 12f;
+        _scrollbar.margin = new RectOffset(8, 0, 0, 0);
+        var scrollThumb = Surface(Rounded(6, 2, Hex("#eec295"), plum), 6);
+        scrollThumb.name = _scrollbar.name + "thumb";
+        scrollThumb.padding = new RectOffset(0, 0, 20, 20);
+        var skinStyles = new List<GUIStyle>(Array.FindAll(GUI.skin.customStyles, style => !style.name.StartsWith(_scrollbar.name)))
+        {
+            _scrollbar, scrollThumb,
+            new GUIStyle { name = _scrollbar.name + "upbutton" },
+            new GUIStyle { name = _scrollbar.name + "downbutton" }
+        };
+        GUI.skin.customStyles = skinStyles.ToArray();
     }
 
     static Color Hex(string hex)

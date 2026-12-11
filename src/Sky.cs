@@ -64,7 +64,7 @@ public partial class DawnPlugin
     };
 
     ConfigEntry<float> _nightBrightness, _shootingStarSeconds;
-    ConfigEntry<bool> _stars, _twinkle, _shootingStars, _snow;
+    ConfigEntry<bool> _stars, _twinkle, _shootingStars, _snowfallEnabled, _groundSnowEnabled, _plantSnowEnabled;
     ConfigEntry<int> _starCount;
     ConfigEntry<AuroraMode> _aurora;
 
@@ -86,7 +86,9 @@ public partial class DawnPlugin
         _shootingStars       = Config.Bind("Sky", "ShootingStars", true, "Show shooting stars at night.");
         _shootingStarSeconds = Config.Bind("Sky", "ShootingStarSeconds", 60f, "Average seconds between shooting stars at night (5 or more).");
         _aurora              = Config.Bind("Sky", "Aurora", AuroraMode.Sometimes, "Sometimes = about one night in three.");
-        _snow                = Config.Bind("Sky", "Snow", true, "Snow covers the ground and falls around you.");
+        _snowfallEnabled     = Config.Bind("Seasons", "Snowfall", true, "Snow falls around you.");
+        _groundSnowEnabled   = Config.Bind("Seasons", "SnowCoveredGround", true, "Snow covers the ground, grass and paths.");
+        _plantSnowEnabled    = Config.Bind("Seasons", "SnowCoveredPlants", true, "Snow covers trees, bushes and potted plants.");
     }
 
     void SetupSky()
