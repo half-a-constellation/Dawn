@@ -2,11 +2,13 @@
 New features:  
 Snowfall across the entire map instead of one tiny hill  
 Added beams of lights to the lightouse at night (apparently theres actually 2 irl)   
+Added a glow to the planets in the planetarium(?) or the astronomy place on the hill
 
 Fixes:  
 Lowered device light angle and moved to a hook based system  
 Removed library table lamps halo  
 Fixed users running the game with HOTCtl would not see dawn work whatsoever  
+Removed old device limit for device lights  
 
 ---
 
