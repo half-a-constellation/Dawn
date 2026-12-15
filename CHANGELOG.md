@@ -1,3 +1,9 @@
+0.1.5  
+New features:  
+Add a toggle to force the rendering to use Forward+ instead of forward for people playing on medium settings. Low settings are unaffected  
+
+---
+
 0.1.4  
 New features:  
 The snow setting in the config has now been split to three options; snowfall, snow covered plants and snow covered ground (**community request**)

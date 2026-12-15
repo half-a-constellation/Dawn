@@ -151,7 +151,7 @@ public partial class DawnPlugin
     void TickScreens()
     {
         float glow = ScreenGlow();
-        bool lit = glow > 0.01f && _forwardPlus;
+        bool lit = glow > 0.01f;
         if (Mathf.Abs(glow - _appliedScreenGlow) <= 0.003f && lit == _screenLightsLit) return;
         _appliedScreenGlow = glow;
         _screenLightsLit = lit;

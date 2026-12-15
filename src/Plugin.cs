@@ -9,8 +9,9 @@ using UnityEngine.SceneManagement;
 
 public enum TimeMode { Cycle, RealClock }
 public enum AuroraMode { Sometimes, EveryNight, Off }
+public enum PipelineMode { Forward, ForwardPlus }
 
-[BepInPlugin("awe.dawn", "Dawn", "0.1.4")]
+[BepInPlugin("awe.dawn", "Dawn", "0.1.5")]
 public partial class DawnPlugin : BaseUnityPlugin
 {
     const int WorldScene = 2;
@@ -18,6 +19,7 @@ public partial class DawnPlugin : BaseUnityPlugin
     static DawnPlugin _instance;
 
     ConfigEntry<bool> _enabled;
+    ConfigEntry<PipelineMode> _pipelineMode;
     ConfigEntry<KeyCode> _menuKey;
 
     bool _active, _failed, _inWorld;
@@ -44,8 +46,9 @@ public partial class DawnPlugin : BaseUnityPlugin
 
     void BindGeneral()
     {
-        _enabled = Config.Bind("General", "Enabled", true, "Turn the day/night cycle on or off.");
-        _menuKey = Config.Bind("General", "MenuKey", KeyCode.F8, "Key that opens the menu.");
+        _enabled      = Config.Bind("General", "Enabled", true, "Turn the day/night cycle on or off.");
+        _pipelineMode = Config.Bind("General", "Rendering", PipelineMode.ForwardPlus, "Switch the unity rendering engine to Forward+. The game's high preset automatically uses this. Medium and below uses Forward");
+        _menuKey      = Config.Bind("General", "MenuKey", KeyCode.F8, "Key that opens the menu.");
     }
 
     void NormalizeConfig()

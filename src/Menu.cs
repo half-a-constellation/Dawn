@@ -11,6 +11,7 @@ public partial class DawnPlugin
     const float MenuWidth = 460f, MenuIconSize = 36f, ToastSeconds = 2.5f, MaxLightDistance = 150f;
     static readonly string[] ClockModes = { "Cycle", "Real clock" };
     static readonly string[] AuroraModes = { "Sometimes", "Every night", "Off" };
+    static readonly string[] PipelineModes = { "Forward", "Forward+" };
 
     bool _menuOpen, _restoreWriting, _cursorVisible;
     CursorLockMode _cursorLock;
@@ -19,7 +20,7 @@ public partial class DawnPlugin
     float _menuScale = 1f, _menuContentHeight = 2000f, _toastUntil;
     readonly Dictionary<string, float> _slides = new Dictionary<string, float>();
     Texture2D _menuIcon;
-    GUIStyle _panel, _shadow, _title, _chip, _section, _label, _value, _body, _row, _button, _buttonShadow,
+    GUIStyle _panel, _shadow, _title, _chip, _section, _label, _value, _body, _note, _row, _button, _buttonShadow,
         _switchOff, _switchOn, _knob, _segmentTrack, _segmentThumb, _segmentText, _segmentTextOn,
         _sliderTrack, _sliderFill, _sliderThumb, _scrollbar;
 
@@ -109,6 +110,11 @@ public partial class DawnPlugin
         GUILayout.BeginVertical();
         if (_failed) GUILayout.Label("Dawn hit an error and turned itself off. See BepInEx/LogOutput.log.", _body);
         SwitchRow("Enabled", _enabled);
+        BeginRow("Rendering");
+        int pipeline = Segmented("pipeline", (int)_pipelineMode.Value, PipelineModes);
+        if (pipeline != (int)_pipelineMode.Value) _pipelineMode.Value = (PipelineMode)pipeline;
+        EndRow();
+        GUILayout.Label("Floor lighting is unavailable on Forward. The High preset in the game automatically uses Forward+.", _note);
         DrawTime();
         DrawSky();
         DrawSeasons();
@@ -352,6 +358,7 @@ public partial class DawnPlugin
         _value.fixedHeight = 30f;
         _body = Text(14, plum, wrap: true);
         _body.margin = new RectOffset(0, 0, 0, 8);
+        _note = new GUIStyle(_body) { padding = new RectOffset(14, 14, 0, 0) };
         _row = Surface(Rounded(14, 0, well, well), 14);
         _row.padding = new RectOffset(14, 14, 6, 6);
         _button = Button(paper, well, Hex("#e9dfd1"), plum, ink);

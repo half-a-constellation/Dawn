@@ -61,18 +61,19 @@ public partial class DawnPlugin
     readonly List<Vector3> _stringBulbs = new List<Vector3>();
     readonly List<float> _stringLightWeights = new List<float>();
     readonly Dictionary<UniversalRenderPipelineAsset, LightRenderingMode> _originalLightModes = new Dictionary<UniversalRenderPipelineAsset, LightRenderingMode>();
+    readonly Dictionary<UniversalRendererData, RenderingMode> _originalRenderingModes = new Dictionary<UniversalRendererData, RenderingMode>();
     readonly Plane[] _frustum = new Plane[6];
     GameObject _lampRoot;
     Light _lighthouse;
     UniversalRenderPipelineAsset _pipeline, _perPixelPipeline;
-    bool _forwardPlus, _lampLightsOn, _stringLightsOn;
+    bool _lampLightsOn, _stringLightsOn;
     float _appliedLampStrength = -1f, _appliedStringStrength = -1f, _lampLevel, _nextPipelineCheck;
 
     void BindLights()
     {
         _lampGlow            = Config.Bind("Lights", "LampGlow", true, "Lamp bulbs glow at night.");
-        _lampLights          = Config.Bind("Lights", "LampLights", true, "Street, table and side lamps light their surroundings at night (High preset only).");
-        _stringLightsEnabled = Config.Bind("Lights", "StringLights", true, "String lights light their surroundings at night (High preset only).");
+        _lampLights          = Config.Bind("Lights", "LampLights", true, "Street, table and side lamps light their surroundings at night.");
+        _stringLightsEnabled = Config.Bind("Lights", "StringLights", true, "String lights light their surroundings at night.");
         _lightDistance       = Config.Bind("Lights", "LightDistance", 0f, "Lamps farther than this many meters only glow (10 to 150). 0 = unlimited.");
     }
 
@@ -209,6 +210,7 @@ public partial class DawnPlugin
     void TeardownLamps()
     {
         RestoreLightModes();
+        RestoreRenderingModes();
         TeardownGlow();
         if (_lampRoot != null) Destroy(_lampRoot);
         _lampRoot = null;
@@ -226,12 +228,6 @@ public partial class DawnPlugin
         _perPixelPipeline = null;
     }
 
-    static bool IsForwardPlus(UniversalRenderPipelineAsset pipeline)
-    {
-        if (pipeline == null || pipeline.rendererDataList.Length == 0) return false;
-        return pipeline.rendererDataList[0] is UniversalRendererData data && data.renderingMode == RenderingMode.ForwardPlus;
-    }
-
     void TickLamps()
     {
         _lampLevel = Ramp(4f, -2f, _sunElevation) * (_hour < 12f ? 1f : Ramp(LampsOnHour, LampsOnHour + 1f / 12f, _hour));
@@ -242,15 +238,16 @@ public partial class DawnPlugin
         {
             _nextPipelineCheck = now + 0.5f;
             _pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            _forwardPlus = IsForwardPlus(_pipeline);
+            if (_pipelineMode.Value == PipelineMode.ForwardPlus) ForceForwardPlus(_pipeline);
+            else RestoreRenderingModes();
         }
 
         float lampStrength = _lampLights.Value ? _lampLevel : 0f;
         float stringStrength = _stringLightsEnabled.Value ? _lampLevel : 0f;
-        bool lampsOn = lampStrength > 0.001f && _forwardPlus;
-        bool stringsOn = stringStrength > 0.001f && _forwardPlus;
+        bool lampsOn = lampStrength > 0.001f;
+        bool stringsOn = stringStrength > 0.001f;
 
-        bool perPixel = _forwardPlus && (lampsOn || stringsOn || ScreenGlow() > 0.01f);
+        bool perPixel = _pipeline != null && (lampsOn || stringsOn || ScreenGlow() > 0.01f);
         if (lampsOn != _lampLightsOn || stringsOn != _stringLightsOn || perPixel != (_perPixelPipeline != null) || (perPixel && _pipeline != _perPixelPipeline))
         {
             RestoreLightModes();
@@ -282,6 +279,25 @@ public partial class DawnPlugin
         foreach (var light in _crystalLights) light.intensity = CrystalLightStrength * lampStrength;
         if (_lighthouse != null) _lighthouse.intensity = LighthouseStrength * lampStrength;
         for (int i = 0; i < _stringLights.Count; i++) _stringLights[i].intensity = StringLightStrength * _stringLightWeights[i] * stringStrength;
+    }
+
+    void ForceForwardPlus(UniversalRenderPipelineAsset pipeline)
+    {
+        if (pipeline == null) return;
+        var renderers = pipeline.rendererDataList;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] is not UniversalRendererData data || data.renderingMode == RenderingMode.ForwardPlus) continue;
+            _originalRenderingModes[data] = data.renderingMode;
+            data.renderingMode = RenderingMode.ForwardPlus;
+        }
+    }
+
+    void RestoreRenderingModes()
+    {
+        foreach (var entry in _originalRenderingModes)
+            if (entry.Key != null) entry.Key.renderingMode = entry.Value;
+        _originalRenderingModes.Clear();
     }
 
     void ForcePerPixelLights(UniversalRenderPipelineAsset pipeline)
